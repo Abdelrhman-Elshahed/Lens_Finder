@@ -305,6 +305,7 @@ function sanitizeLens(l){
   if(nd){ if(NI.indexOf(nidx)<0) return null; } else nidx='';
   if(!nd&&COATINGS.indexOf(l.coating)<0) return null;
   if(!nd&&CYLS.indexOf(l.cyl)<0) return null;
+  var cylv=nd?(CYLS.indexOf(l.cyl)>=0?l.cyl:''):l.cyl;
   var photo=!nd&&!!l.photo, color='';
   if(photo){ color=l.color; if(COLORS.indexOf(color)<0) return null; }
   var price=parsePrice(l.price); if(price===null) return null;
@@ -316,7 +317,7 @@ function sanitizeLens(l){
     ranges.push(o);
   }
   return {id:String(l.id||uid()), company:company, index:index, mat:mat, nidx:nidx, coating:nd?'':l.coating, photo:photo, color:color,
-          cyl:nd?'':l.cyl, antiColor:(!nd&&String(l.antiColor||l['anti-color']||l.anti_color||'').toLowerCase()==='blue')?'Blue':'Green', ranges:ranges, price:price, notes:String(l.notes||'').trim(), created:Number(l.created)||Date.now()};
+          cyl:cylv, antiColor:(!nd&&String(l.antiColor||l['anti-color']||l.anti_color||'').toLowerCase()==='blue')?'Blue':'Green', ranges:ranges, price:price, notes:String(l.notes||'').trim(), created:Number(l.created)||Date.now()};
 }
 function loadDb(){
   var d=null;
@@ -572,7 +573,7 @@ function clMove(send){
 }
 
 function viewLogin(){
-  return '<div class="login">'+LOGO+'<h1>ELSHAHED Optics</h1><p class="sub">Lens Finder</p>'+
+  return '<div class="login">'+LOGO+'<h1>Elshahed Optics</h1><p class="sub">Lens Finder</p>'+
     '<div class="choices" role="group">'+
       '<button type="button" class="choice'+(loginRole==='seller'?' on':'')+'" data-a="role" data-v="seller">Seller</button>'+
       '<button type="button" class="choice'+(loginRole==='admin'?' on':'')+'" data-a="role" data-v="admin">Admin</button>'+
@@ -635,8 +636,8 @@ function missList(){
   if(!nd){
     if(!sel.coating) miss.push('Coating');
     if(sel.photo&&!sel.color) miss.push('Photo color');
-    if(!sel.cyl) miss.push('Cylinder');
   }
+  if(!sel.cyl) miss.push('Cylinder');
   return miss.concat(rxMiss());
 }
 function rxPanel(){
@@ -698,9 +699,10 @@ function viewFind(){
     '<label class="chk" style="margin:14px 2px 0;color:var(--ink);font-weight:700;font-size:16px"><input type="checkbox" data-a="f-blue"'+(sel.blueAnti?' checked':'')+'> Only show blue anti</label>'+
     '<div class="lbl">Photochromic</div>'+choices('f-photo',OPT.photo,sel.photo?'yes':'no')+
     (sel.photo?'<div class="lbl">Photo color</div>'+choices('f-color',OPT.color,sel.color):'')+
-    '<div class="lbl">Cylinder</div>'+choices('f-cyl',OPT.cyl,sel.cyl))+
+    '')+
+    '<div class="lbl">Cylinder</div>'+choices('f-cyl',OPT.cyl,sel.cyl)+
     (session==='seller'?'<div style="text-align:center;margin-top:26px"><button class="link" data-a="import-start">Update lens data from a file</button></div>':'')+
-    (nd?'':'<div class="stickybar"><button class="primary" data-a="search"'+(miss.length?' disabled':'')+'>Search</button>'+
+    ('<div class="stickybar"><button class="primary" data-a="search"'+(miss.length?' disabled':'')+'>Search</button>'+
     '<p class="hint" id="rx-hint">'+(miss.length?'Still needed: '+miss.join(', '):'')+'</p></div>');
 }
 
@@ -715,12 +717,14 @@ function antiRule(list){
 function matches(){ return antiRule(matchesBase()); }
 function matchesBase(){
   return db.lenses.filter(function(l){
-    return l.index===sel.index&&(sel.index==='Night Drive'||(l.coating===sel.coating&&l.photo===sel.photo&&(!sel.photo||l.color===sel.color)&&l.cyl===sel.cyl));
+    if(l.index!==sel.index) return false;
+    if(sel.index==='Night Drive') return !l.cyl||l.cyl===sel.cyl;
+    return l.coating===sel.coating&&l.photo===sel.photo&&(!sel.photo||l.color===sel.color)&&l.cyl===sel.cyl;
   }).filter(rxFits).sort(function(a,b){ return a.price-b.price || a.company.localeCompare(b.company); });
 }
 function lensTag(l){ return l.index==='Unbreakable'?l.mat:(l.index==='Night Drive'?'Night Drive '+l.nidx:''); }
 function rowTitle(l){ if(l.index==='Night Drive') return 'Night Drive '+l.nidx; return (l.index==='Unbreakable'?'Unbreakable '+l.mat:l.index)+' · '+l.coating+(l.photo?' · Photo '+l.color:'')+(l.antiColor==='Blue'?' · Blue':''); }
-function rowSub(l){ var nd=l.index==='Night Drive'; return (nd?'':l.cyl+' cylinder')+(l.ranges.length>1?(nd?'':' · ')+l.ranges.length+' ranges':''); }
+function rowSub(l){ return (l.cyl?l.cyl+' cylinder':'No cylinder set')+(l.ranges.length>1?' · '+l.ranges.length+' ranges':''); }
 function lensCard(l){
   return '<article class="card lens"><div class="top"><h3>'+esc(l.company)+'</h3><div class="price">'+fmtPrice(l.price)+'<span>EGP</span></div></div>'+(lensTag(l)?'<p class="muted">'+esc(lensTag(l))+'</p>':'')+(l.antiColor==='Blue'?'<p class="muted">Anti-color: Blue</p>':'')+fitHtml(l)+
     '<ul class="ranges">'+l.ranges.map(function(r){
@@ -729,7 +733,7 @@ function lensCard(l){
 }
 function viewResults(){
   var list=matches();
-  var chips=sel.index==='Night Drive'?['Night Drive']:[idxLabel(sel.index),sel.coating,sel.photo?'Photochromic '+sel.color:'No photochromic',sel.cyl+' cylinder'];
+  var chips=sel.index==='Night Drive'?['Night Drive',sel.cyl+' cylinder']:[idxLabel(sel.index),sel.coating,sel.photo?'Photochromic '+sel.color:'No photochromic',sel.cyl+' cylinder'];
   chips=chips.concat(rxChips());
   if(sel.blueAnti&&sel.index!=='Night Drive') chips.push('Blue anti only');
   return '<button class="summary" data-a="f-back" aria-label="Change options"><span class="chips">'+chips.map(function(c){ return '<span class="chip">'+esc(c)+'</span>'; }).join('')+'</span><span class="chg">Change</span></button>'+
@@ -780,7 +784,8 @@ function viewForm(){
     '<div class="fld"><div class="lbl">Anti-color</div>'+choices('x-ac',[{v:'Green',label:'Green'},{v:'Blue',label:'Blue'}],f.ac||'Green')+'</div>'+
     '<div class="fld"><div class="lbl">Photochromic</div>'+choices('x-photo',OPT.photo,f.photo?'yes':'no')+'</div>'+
     (f.photo?'<div class="fld"><div class="lbl">Photo color</div>'+choices('x-color',OPT.color,f.color)+err('color')+'</div>':'')+
-    '<div class="fld"><div class="lbl">Cylinder type</div>'+choices('x-cyl',OPT.cyl,f.cyl)+err('cyl')+'</div>')+
+    '')+
+    '<div class="fld"><div class="lbl">Cylinder type</div>'+choices('x-cyl',OPT.cyl,f.cyl)+err('cyl')+'</div>'+
     '<div class="fld"><div class="lbl">Ranges</div>'+f.ranges.map(function(r,i){ return rangeBlock(r,i,f.ranges.length,e); }).join('')+
       '<button class="addrange" data-a="add-range">+ Add another range</button></div>'+
     '<div class="fld"><div class="lbl">Price (EGP)</div><input type="text" inputmode="decimal" data-field="price" value="'+esc(f.price)+'" placeholder="e.g. 800" autocomplete="off" class="'+(e.price?'bad':'')+'">'+err('price')+'</div>'+
@@ -914,7 +919,7 @@ function validateForm(f){
   if(nd&&!f.nidx) err.nidx='Choose the index';
   if(!nd&&!f.coating) err.coating='Choose AR or Blue Cut';
   if(!nd&&f.photo&&!f.color) err.color='Choose Brown or Gray';
-  if(!nd&&!f.cyl) err.cyl='Choose Normal or High';
+  if(!f.cyl) err.cyl='Choose Normal, High or High 6';
   f.ranges.forEach(function(r,i){
     RANGE_KEYS.forEach(function(k){
       var v=parseNum(r[k]);
@@ -1134,8 +1139,7 @@ var H={
   'f-index':function(el){
     var v=el.dataset.v;
     if(v==='RX'){ if(db.rx) window.open(db.rx,'_blank'); else toast('RX link is not set yet. The admin can add it in Settings.'); return; }
-    if(v==='Night Drive'&&rxMiss().length){ toast('Fill in both eyes first, or set Add prescription to No'); return; }
-    sel.index=v; if(v==='Night Drive') enterSub('results'); else render(true);
+    sel.index=v; render(true);
   },
   'save-rx':function(){
     var v=($('#rx-link').value||'').trim();
@@ -1157,7 +1161,7 @@ var H={
   'form-save':trySave,
   'form-dup':duplicateForm,
   'form-del':askDelete,
-  'x-index':function(el){ var v=el.dataset.v; form.index=v; if(v!=='Unbreakable') form.mat=null; if(v==='Night Drive'){ form.coating=''; form.photo=false; form.color=null; form.cyl=''; } else form.nidx=null; form.dirty=true; delete form.errors.index; render(true); },
+  'x-index':function(el){ var v=el.dataset.v; form.index=v; if(v!=='Unbreakable') form.mat=null; if(v==='Night Drive'){ form.coating=''; form.photo=false; form.color=null; } else form.nidx=null; form.dirty=true; delete form.errors.index; render(true); },
   'x-mat':function(el){ form.mat=el.dataset.v; form.dirty=true; delete form.errors.mat; render(true); },
   'x-nidx':function(el){ form.nidx=el.dataset.v; form.dirty=true; delete form.errors.nidx; render(true); },
   'x-ac':function(el){ form.ac=el.dataset.v; form.dirty=true; render(true); },
