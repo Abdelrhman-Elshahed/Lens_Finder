@@ -615,14 +615,13 @@ function rxFits(l){
   if(noRxCheck(l)||!rxp.on||rxMiss().length) return true;
   return eyeFits(l,rxEye('R'))&&eyeFits(l,rxEye('L'));
 }
-var splitInfo={};
 function fitHtml(l){
   if(noRxCheck(l)||!rxp.on||rxMiss().length) return '';
-  var sp=splitInfo[l.id];
+  var st=rxStrong();
   return '<p class="fit">'+['R','L'].map(function(sd){
-    var e=rxEye(sd);
-    if(sp&&sd===sp.eye) return (sd==='R'?'Right':'Left')+' (weaker eye): '+esc(rowTitle(sp.alt))+' at '+fmtPrice(sp.alt.price)+' EGP';
-    return (sd==='R'?'Right: ':'Left: ')+(inRanges(l,e.tot,e.c)?'as written':'transposed '+fmtNum(e.tot+e.c)+' / '+fmtNum(-e.c));
+    var e=rxEye(sd), nm=sd==='R'?'Right':'Left', weak=sd===st.w;
+    if(weak&&!eyeFits(l,e)) return nm+' (weaker eye): not checked';
+    return nm+(weak?' (weaker eye)':'')+': '+(inRanges(l,e.tot,e.c)?'as written':'transposed '+fmtNum(e.tot+e.c)+' / '+fmtNum(-e.c));
   }).join(' · ')+'</p>';
 }
 function rxChips(){
@@ -729,35 +728,11 @@ function rxStrong(){
   var rs=a!==b?a>b:Math.abs(R.c)>=Math.abs(L.c);
   return rs?{s:'R',w:'L'}:{s:'L',w:'R'};
 }
-/* lenses of the same company that may cover the weaker eye: any normal index, same coating, photochromic and cylinder choices */
-function weakPool(cand){
-  var needBlue=sel.blueAnti&&sel.index!=='Night Drive';
-  return function(x){
-    if(needBlue&&x.antiColor!=='Blue') return false;
-    if(cand.index==='Night Drive') return x.index==='Night Drive'&&(!x.cyl||x.cyl===sel.cyl);
-    if(cand.index==='Unbreakable'&&!(x.index==='Unbreakable'&&x.mat===cand.mat)) return false;
-    if(cand.index!=='Unbreakable'&&(x.index==='Unbreakable'||x.index==='Night Drive')) return false;
-    return x.coating===sel.coating&&x.photo===sel.photo&&(!sel.photo||x.color===sel.color)&&x.cyl===sel.cyl;
-  };
-}
 function matchesBase(){
-  splitInfo={};
-  var base=db.lenses.filter(selPred), list;
-  if(!rxp.on||rxMiss().length) list=base;
-  else {
-    var both=base.filter(rxFits), has={};
-    both.forEach(function(l){ has[normName(l.company)]=1; });
-    var st=rxStrong(), eS=rxEye(st.s), eW=rxEye(st.w), extra=[];
-    base.forEach(function(l){
-      var k=normName(l.company);
-      if(has[k]||!eyeFits(l,eS)) return;
-      var pool=weakPool(l);
-      var alts=db.lenses.filter(function(x){ return normName(x.company)===k&&pool(x)&&eyeFits(x,eW); }).sort(function(a,b){ return a.price-b.price; });
-      if(!alts.length) return;
-      splitInfo[l.id]={eye:st.w,alt:alts[0]};
-      extra.push(l);
-    });
-    list=both.concat(extra);
+  var list=db.lenses.filter(selPred);
+  if(rxp.on&&!rxMiss().length){
+    var eS=rxEye(rxStrong().s);
+    list=list.filter(function(l){ return noRxCheck(l)||eyeFits(l,eS); });
   }
   return list.sort(function(a,b){ return a.price-b.price || a.company.localeCompare(b.company); });
 }
