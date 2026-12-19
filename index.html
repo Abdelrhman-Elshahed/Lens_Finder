@@ -617,12 +617,8 @@ function rxFits(l){
 }
 function fitHtml(l){
   if(noRxCheck(l)||!rxp.on||rxMiss().length) return '';
-  var st=rxStrong();
-  return '<p class="fit">'+['R','L'].map(function(sd){
-    var e=rxEye(sd), nm=sd==='R'?'Right':'Left', weak=sd===st.w;
-    if(weak&&!eyeFits(l,e)) return nm+' (weaker eye): not checked';
-    return nm+(weak?' (weaker eye)':'')+': '+(inRanges(l,e.tot,e.c)?'as written':'transposed '+fmtNum(e.tot+e.c)+' / '+fmtNum(-e.c));
-  }).join(' · ')+'</p>';
+  var sd=rxStrong().s, e=rxEye(sd);
+  return '<p class="fit">'+(sd==='R'?'Right: ':'Left: ')+(inRanges(l,e.tot,e.c)?'as written':'transposed '+fmtNum(e.tot+e.c)+' / '+fmtNum(-e.c))+'</p>';
 }
 function rxChips(){
   if(!rxp.on||rxMiss().length) return [];
