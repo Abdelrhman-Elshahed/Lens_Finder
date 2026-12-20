@@ -617,8 +617,11 @@ function rxFits(l){
 }
 function fitHtml(l){
   if(noRxCheck(l)||!rxp.on||rxMiss().length) return '';
-  var sd=rxStrong().s, e=rxEye(sd);
-  return '<p class="fit">'+(sd==='R'?'Right: ':'Left: ')+(inRanges(l,e.tot,e.c)?'as written':'transposed '+fmtNum(e.tot+e.c)+' / '+fmtNum(-e.c))+'</p>';
+  var sides=bothIds[l.id]?['R','L']:[rxStrong().s];
+  return '<p class="fit">'+sides.map(function(sd){
+    var e=rxEye(sd);
+    return (sd==='R'?'Right: ':'Left: ')+(inRanges(l,e.tot,e.c)?'as written':'transposed '+fmtNum(e.tot+e.c)+' / '+fmtNum(-e.c));
+  }).join(' · ')+'</p>';
 }
 function rxChips(){
   if(!rxp.on||rxMiss().length) return [];
@@ -724,11 +727,18 @@ function rxStrong(){
   var rs=a!==b?a>b:Math.abs(R.c)>=Math.abs(L.c);
   return rs?{s:'R',w:'L'}:{s:'L',w:'R'};
 }
+var bothIds={};
 function matchesBase(){
-  var list=db.lenses.filter(selPred);
+  bothIds={};
+  /* step 1: only the lenses that match the selections (index, coating, photochromic, color, cylinder) */
+  var base=db.lenses.filter(selPred), list=base;
   if(rxp.on&&!rxMiss().length){
+    /* step 2: lenses that fit BOTH eyes */
+    var both=base.filter(rxFits), has={};
+    both.forEach(function(l){ bothIds[l.id]=1; has[normName(l.company)]=1; });
+    /* step 3: a company with no lens for both eyes falls back to the stronger eye only */
     var eS=rxEye(rxStrong().s);
-    list=list.filter(function(l){ return noRxCheck(l)||eyeFits(l,eS); });
+    list=both.concat(base.filter(function(l){ return !has[normName(l.company)]&&eyeFits(l,eS); }));
   }
   return list.sort(function(a,b){ return a.price-b.price || a.company.localeCompare(b.company); });
 }
